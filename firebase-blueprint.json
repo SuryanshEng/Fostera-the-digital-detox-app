@@ -1,0 +1,180 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "User configuration, daily screen-time target, streaks, and earned badges.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID" },
+        "displayName": { "type": "string", "description": "Display name shown on profile and leaderboard" },
+        "targetDailyMinutes": { "type": "integer", "description": "User-defined daily screen-time target in minutes" },
+        "onboardingDone": { "type": "boolean", "description": "Whether onboarding is completed" },
+        "nudgesEnabled": { "type": "boolean", "description": "Whether behavior-aware nudges are enabled" },
+        "currentStreak": { "type": "integer", "description": "Current consecutive days within target" },
+        "bestStreak": { "type": "integer", "description": "All-time best streak" },
+        "totalFocusMinutes": { "type": "integer", "description": "Total completed Focus Mode minutes" },
+        "totalBlockedCount": { "type": "integer", "description": "Total distracting app launch attempts blocked" },
+        "unlockedBadges": { "type": "string", "description": "List of unlocked achievement badge IDs" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server creation timestamp (FieldValue.serverTimestamp())" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server update timestamp (FieldValue.serverTimestamp())" }
+      },
+      "required": ["userId", "displayName", "targetDailyMinutes", "onboardingDone", "nudgesEnabled", "currentStreak", "bestStreak", "totalFocusMinutes", "totalBlockedCount", "unlockedBadges", "createdAt", "updatedAt"]
+    },
+    "BlockRule": {
+      "title": "BlockRule",
+      "description": "Scheduled blocking, custom daily app limits, or gradual reduction detox rule.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner UID" },
+        "packageName": { "type": "string", "description": "Android package name of target app" },
+        "appName": { "type": "string", "description": "Human-readable app label" },
+        "ruleType": { "type": "string", "enum": ["SCHEDULE", "DAILY_LIMIT", "GRADUAL_REDUCTION"] },
+        "startTimeMinutes": { "type": "integer", "description": "Minutes from midnight for schedule start" },
+        "endTimeMinutes": { "type": "integer", "description": "Minutes from midnight for schedule end" },
+        "dailyLimitMinutes": { "type": "integer", "description": "Current daily allowance in minutes" },
+        "reductionStartMinutes": { "type": "integer", "description": "Initial allowance for gradual reduction" },
+        "reductionTargetMinutes": { "type": "integer", "description": "Goal allowance for gradual reduction" },
+        "reductionStepMinutes": { "type": "integer", "description": "Daily reduction step in minutes" },
+        "daysOfWeek": { "type": "string", "description": "List of weekday integers 1-7" },
+        "ruleEnabled": { "type": "boolean", "description": "Whether rule is currently active" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server creation timestamp (FieldValue.serverTimestamp())" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server update timestamp (FieldValue.serverTimestamp())" }
+      },
+      "required": ["userId", "packageName", "appName", "ruleType", "startTimeMinutes", "endTimeMinutes", "dailyLimitMinutes", "reductionStartMinutes", "reductionTargetMinutes", "reductionStepMinutes", "daysOfWeek", "ruleEnabled", "createdAt", "updatedAt"]
+    },
+    "DailyProgress": {
+      "title": "DailyProgress",
+      "description": "Aggregated daily screen time, zone classification, and streak record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "date": { "type": "string", "description": "ISO date YYYY-MM-DD" },
+        "totalMinutes": { "type": "integer" },
+        "zone": { "type": "string", "enum": ["GREEN", "BLUE", "YELLOW", "ORANGE", "RED"] },
+        "streakDay": { "type": "integer" },
+        "focusMinutes": { "type": "integer" },
+        "blockedCount": { "type": "integer" },
+        "topAppPackage": { "type": "string" },
+        "topAppName": { "type": "string" },
+        "topAppMinutes": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "date", "totalMinutes", "zone", "streakDay", "focusMinutes", "blockedCount", "createdAt", "updatedAt"]
+    },
+    "FocusSession": {
+      "title": "FocusSession",
+      "description": "Deep work or study focus session with blocked apps and intervention counts.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "durationMinutes": { "type": "integer" },
+        "blockedPackages": { "type": "string" },
+        "blockedCount": { "type": "integer" },
+        "status": { "type": "string", "enum": ["ACTIVE", "COMPLETED", "CANCELLED"] },
+        "startedAtMs": { "type": "integer" },
+        "endedAtMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "durationMinutes", "blockedPackages", "blockedCount", "status", "startedAtMs", "createdAt", "updatedAt"]
+    },
+    "Nudge": {
+      "title": "Nudge",
+      "description": "Behavior-aware reminder and digital well-being advice.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "nudgeType": { "type": "string", "enum": ["ZONE_WARNING", "FOCUS_PROMPT", "STREAK_BOOST", "DETOX_TIP"] },
+        "message": { "type": "string" },
+        "actedOn": { "type": "boolean" },
+        "dismissed": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "nudgeType", "message", "actedOn", "dismissed", "createdAt", "updatedAt"]
+    },
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Public aggregated focus score and streak entry (zero PII).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "score": { "type": "integer" },
+        "streakDays": { "type": "integer" },
+        "zone": { "type": "string", "enum": ["GREEN", "BLUE", "YELLOW", "ORANGE", "RED"] },
+        "focusMinutes": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "displayName", "score", "streakDays", "zone", "focusMinutes", "createdAt", "updatedAt"]
+    },
+    "CoachMessage": {
+      "title": "CoachMessage",
+      "description": "Persisted AI Coach conversation message.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "role": { "type": "string", "enum": ["USER", "MODEL"] },
+        "content": { "type": "string" },
+        "zoneSnapshot": { "type": "string", "enum": ["GREEN", "BLUE", "YELLOW", "ORANGE", "RED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "role", "content", "zoneSnapshot", "createdAt", "updatedAt"]
+    },
+    "AppUsageMetric": {
+      "title": "AppUsageMetric",
+      "description": "Real-time per-package daily foreground usage metrics collected via UsageStatsManager.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "date": { "type": "string", "description": "ISO date YYYY-MM-DD" },
+        "packageName": { "type": "string" },
+        "appName": { "type": "string" },
+        "foregroundMinutes": { "type": "integer" },
+        "foregroundSeconds": { "type": "integer" },
+        "lastUsedAtMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "date", "packageName", "appName", "foregroundMinutes", "foregroundSeconds", "lastUsedAtMs", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-only user profile and well-being goals."
+    },
+    "/users/{userId}/blockRules/{ruleId}": {
+      "schema": { "$ref": "#/entities/BlockRule" },
+      "description": "User's app blocking schedules, daily limits, and gradual reduction rules."
+    },
+    "/users/{userId}/dailyProgress/{dateKey}": {
+      "schema": { "$ref": "#/entities/DailyProgress" },
+      "description": "Daily screen-time totals, zones, and streaks."
+    },
+    "/users/{userId}/appUsage/{usageId}": {
+      "schema": { "$ref": "#/entities/AppUsageMetric" },
+      "description": "Real-time per-package app usage metrics collected from UsageStatsManager."
+    },
+    "/users/{userId}/focusSessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/FocusSession" },
+      "description": "Focus Mode deep work sessions."
+    },
+    "/users/{userId}/nudges/{nudgeId}": {
+      "schema": { "$ref": "#/entities/Nudge" },
+      "description": "Behavior-aware nudges for the user."
+    },
+    "/users/{userId}/coachMessages/{messageId}": {
+      "schema": { "$ref": "#/entities/CoachMessage" },
+      "description": "AI Coach conversation history."
+    },
+    "/leaderboard/{entryId}": {
+      "schema": { "$ref": "#/entities/LeaderboardEntry" },
+      "description": "Aggregated non-PII leaderboard entries keyed by userId."
+    }
+  }
+}

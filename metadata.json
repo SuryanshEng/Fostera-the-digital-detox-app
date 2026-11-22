@@ -1,0 +1,6 @@
+{
+  "name": "Fostera",
+  "description": "Digital well-being and productivity Android app with real-time screen-time zones, app blocking, Focus Mode, schedules, gradual reduction, streaks, leaderboard, and AI Coach.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

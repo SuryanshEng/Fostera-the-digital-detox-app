@@ -1,0 +1,16 @@
+<resources>
+    <string name="app_name">Fostera</string>
+    <string name="accessibility_service_label">Fostera App Blocker</string>
+    <string name="accessibility_service_description">Detects when a blocked app opens during Focus Mode, a schedule, or after your daily limit is reached, and displays Fostera\'s pause screen in real time.</string>
+    <string name="nav_today">Today</string>
+    <string name="nav_focus">Focus</string>
+    <string name="nav_rules">Rules</string>
+    <string name="nav_coach">AI Coach</string>
+    <string name="nav_rewards">Rewards</string>
+    <string name="sign_in_google">Sign in with Google</string>
+    <string name="grant_usage_access">Grant Usage Access</string>
+    <string name="enable_real_time_blocker">Enable Real-Time Blocker</string>
+    <string name="focus_notification_channel_name">Focus Sessions</string>
+    <string name="nudge_notification_channel_name">Well-Being Nudges</string>
+    <string name="collector_notification_channel_name">Real-Time Data Collector</string>
+</resources>

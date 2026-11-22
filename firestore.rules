@@ -1,0 +1,310 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidZone(zone) {
+      return zone in ['GREEN', 'BLUE', 'YELLOW', 'ORANGE', 'RED'];
+    }
+
+    function isValidTimestampField(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.userId == userId &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        data.targetDailyMinutes is int && data.targetDailyMinutes >= 30 && data.targetDailyMinutes <= 720 &&
+        data.onboardingDone is bool &&
+        data.nudgesEnabled is bool &&
+        data.currentStreak is int && data.currentStreak >= 0 && data.currentStreak <= 3650 &&
+        data.bestStreak is int && data.bestStreak >= 0 && data.bestStreak <= 3650 &&
+        data.totalFocusMinutes is int && data.totalFocusMinutes >= 0 && data.totalFocusMinutes <= 1000000 &&
+        data.totalBlockedCount is int && data.totalBlockedCount >= 0 && data.totalBlockedCount <= 1000000 &&
+        data.unlockedBadges is list && data.unlockedBadges.size() <= 20 &&
+        (data.unlockedBadges.size() == 0 || data.unlockedBadges[0] is string);
+    }
+
+    function isValidBlockRule(data, userId) {
+      return data.userId == userId &&
+        data.packageName is string && data.packageName.size() >= 1 && data.packageName.size() <= 160 &&
+        data.appName is string && data.appName.size() >= 1 && data.appName.size() <= 100 &&
+        data.ruleType in ['SCHEDULE', 'DAILY_LIMIT', 'GRADUAL_REDUCTION'] &&
+        data.startTimeMinutes is int && data.startTimeMinutes >= 0 && data.startTimeMinutes <= 1439 &&
+        data.endTimeMinutes is int && data.endTimeMinutes >= 0 && data.endTimeMinutes <= 1439 &&
+        data.dailyLimitMinutes is int && data.dailyLimitMinutes >= 1 && data.dailyLimitMinutes <= 720 &&
+        data.reductionStartMinutes is int && data.reductionStartMinutes >= 1 && data.reductionStartMinutes <= 720 &&
+        data.reductionTargetMinutes is int && data.reductionTargetMinutes >= 0 && data.reductionTargetMinutes <= 720 &&
+        data.reductionStepMinutes is int && data.reductionStepMinutes >= 0 && data.reductionStepMinutes <= 60 &&
+        data.daysOfWeek is list && data.daysOfWeek.size() <= 7 &&
+        (data.daysOfWeek.size() == 0 || data.daysOfWeek[0] is int) &&
+        data.ruleEnabled is bool;
+    }
+
+    function isValidDailyProgress(data, userId) {
+      return data.userId == userId &&
+        data.date is string && data.date.size() == 10 && data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
+        data.totalMinutes is int && data.totalMinutes >= 0 && data.totalMinutes <= 1440 &&
+        isValidZone(data.zone) &&
+        data.streakDay is int && data.streakDay >= 0 && data.streakDay <= 3650 &&
+        data.focusMinutes is int && data.focusMinutes >= 0 && data.focusMinutes <= 1440 &&
+        data.blockedCount is int && data.blockedCount >= 0 && data.blockedCount <= 10000 &&
+        (!('topAppPackage' in data) || (data.topAppPackage is string && data.topAppPackage.size() <= 160)) &&
+        (!('topAppName' in data) || (data.topAppName is string && data.topAppName.size() <= 100)) &&
+        (!('topAppMinutes' in data) || (data.topAppMinutes is int && data.topAppMinutes >= 0 && data.topAppMinutes <= 1440));
+    }
+
+    function isValidFocusSession(data, userId) {
+      return data.userId == userId &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 80 &&
+        data.durationMinutes is int && data.durationMinutes >= 1 && data.durationMinutes <= 480 &&
+        data.blockedPackages is list && data.blockedPackages.size() <= 50 &&
+        (data.blockedPackages.size() == 0 || data.blockedPackages[0] is string) &&
+        data.blockedCount is int && data.blockedCount >= 0 && data.blockedCount <= 10000 &&
+        data.status in ['ACTIVE', 'COMPLETED', 'CANCELLED'] &&
+        data.startedAtMs is int && data.startedAtMs > 0 &&
+        (!('endedAtMs' in data) || (data.endedAtMs is int && data.endedAtMs >= data.startedAtMs));
+    }
+
+    function isValidNudge(data, userId) {
+      return data.userId == userId &&
+        data.nudgeType in ['ZONE_WARNING', 'FOCUS_PROMPT', 'STREAK_BOOST', 'DETOX_TIP'] &&
+        data.message is string && data.message.size() >= 1 && data.message.size() <= 400 &&
+        data.actedOn is bool &&
+        data.dismissed is bool;
+    }
+
+    function isValidCoachMessage(data, userId) {
+      return data.userId == userId &&
+        data.role in ['USER', 'MODEL'] &&
+        data.content is string && data.content.size() >= 1 && data.content.size() <= 8000 &&
+        isValidZone(data.zoneSnapshot);
+    }
+
+    function isValidAppUsageMetric(data, userId) {
+      return data.userId == userId &&
+        data.date is string && data.date.size() == 10 && data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
+        data.packageName is string && data.packageName.size() >= 1 && data.packageName.size() <= 160 &&
+        data.appName is string && data.appName.size() >= 1 && data.appName.size() <= 100 &&
+        data.foregroundMinutes is int && data.foregroundMinutes >= 0 && data.foregroundMinutes <= 1440 &&
+        data.foregroundSeconds is int && data.foregroundSeconds >= 0 && data.foregroundSeconds <= 86400 &&
+        data.lastUsedAtMs is int && data.lastUsedAtMs >= 0;
+    }
+
+    function isValidLeaderboardEntry(data, entryId) {
+      return data.userId == entryId &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+        data.score is int && data.score >= 0 && data.score <= 50000 &&
+        data.streakDays is int && data.streakDays >= 0 && data.streakDays <= 3650 &&
+        isValidZone(data.zone) &&
+        data.focusMinutes is int && data.focusMinutes >= 0 && data.focusMinutes <= 100000;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+        isValidId(userId) &&
+        incoming().keys().hasAll(['userId', 'displayName', 'targetDailyMinutes', 'onboardingDone', 'nudgesEnabled', 'currentStreak', 'bestStreak', 'totalFocusMinutes', 'totalBlockedCount', 'unlockedBadges', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'displayName', 'targetDailyMinutes', 'onboardingDone', 'nudgesEnabled', 'currentStreak', 'bestStreak', 'totalFocusMinutes', 'totalBlockedCount', 'unlockedBadges', 'createdAt', 'updatedAt']) &&
+        isValidTimestampField(incoming().createdAt) &&
+        isValidTimestampField(incoming().updatedAt) &&
+        isValidUserProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+        isValidId(userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        isValidTimestampField(incoming().updatedAt) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'targetDailyMinutes', 'onboardingDone', 'nudgesEnabled', 'currentStreak', 'bestStreak', 'totalFocusMinutes', 'totalBlockedCount', 'unlockedBadges', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /blockRules/{ruleId} {
+        allow get: if isOwner(userId) && isValidId(ruleId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(ruleId) &&
+          incoming().keys().hasAll(['userId', 'packageName', 'appName', 'ruleType', 'startTimeMinutes', 'endTimeMinutes', 'dailyLimitMinutes', 'reductionStartMinutes', 'reductionTargetMinutes', 'reductionStepMinutes', 'daysOfWeek', 'ruleEnabled', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'packageName', 'appName', 'ruleType', 'startTimeMinutes', 'endTimeMinutes', 'dailyLimitMinutes', 'reductionStartMinutes', 'reductionTargetMinutes', 'reductionStepMinutes', 'daysOfWeek', 'ruleEnabled', 'createdAt', 'updatedAt']) &&
+          isValidTimestampField(incoming().createdAt) &&
+          isValidTimestampField(incoming().updatedAt) &&
+          isValidBlockRule(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+          isValidId(ruleId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          isValidTimestampField(incoming().updatedAt) &&
+          isValidBlockRule(incoming(), userId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['packageName', 'appName', 'ruleType', 'startTimeMinutes', 'endTimeMinutes', 'dailyLimitMinutes', 'reductionStartMinutes', 'reductionTargetMinutes', 'reductionStepMinutes', 'daysOfWeek', 'ruleEnabled', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(ruleId);
+      }
+
+      match /dailyProgress/{dateKey} {
+        allow get: if isOwner(userId) && isValidId(dateKey);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(dateKey) &&
+          incoming().date == dateKey &&
+          incoming().keys().hasAll(['userId', 'date', 'totalMinutes', 'zone', 'streakDay', 'focusMinutes', 'blockedCount', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'date', 'totalMinutes', 'zone', 'streakDay', 'focusMinutes', 'blockedCount', 'topAppPackage', 'topAppName', 'topAppMinutes', 'createdAt', 'updatedAt']) &&
+          isValidTimestampField(incoming().createdAt) &&
+          isValidTimestampField(incoming().updatedAt) &&
+          isValidDailyProgress(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+          isValidId(dateKey) &&
+          incoming().userId == existing().userId &&
+          incoming().date == existing().date &&
+          incoming().createdAt == existing().createdAt &&
+          isValidTimestampField(incoming().updatedAt) &&
+          isValidDailyProgress(incoming(), userId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['totalMinutes', 'zone', 'streakDay', 'focusMinutes', 'blockedCount', 'topAppPackage', 'topAppName', 'topAppMinutes', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(dateKey);
+      }
+
+      match /focusSessions/{sessionId} {
+        allow get: if isOwner(userId) && isValidId(sessionId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(sessionId) &&
+          incoming().keys().hasAll(['userId', 'title', 'durationMinutes', 'blockedPackages', 'blockedCount', 'status', 'startedAtMs', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'title', 'durationMinutes', 'blockedPackages', 'blockedCount', 'status', 'startedAtMs', 'endedAtMs', 'createdAt', 'updatedAt']) &&
+          isValidTimestampField(incoming().createdAt) &&
+          isValidTimestampField(incoming().updatedAt) &&
+          isValidFocusSession(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+          isValidId(sessionId) &&
+          existing().status == 'ACTIVE' &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().startedAtMs == existing().startedAtMs &&
+          isValidTimestampField(incoming().updatedAt) &&
+          isValidFocusSession(incoming(), userId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['blockedCount', 'status', 'endedAtMs', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(sessionId);
+      }
+
+      match /nudges/{nudgeId} {
+        allow get: if isOwner(userId) && isValidId(nudgeId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(nudgeId) &&
+          incoming().keys().hasAll(['userId', 'nudgeType', 'message', 'actedOn', 'dismissed', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'nudgeType', 'message', 'actedOn', 'dismissed', 'createdAt', 'updatedAt']) &&
+          isValidTimestampField(incoming().createdAt) &&
+          isValidTimestampField(incoming().updatedAt) &&
+          isValidNudge(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+          isValidId(nudgeId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          isValidTimestampField(incoming().updatedAt) &&
+          isValidNudge(incoming(), userId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['actedOn', 'dismissed', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(nudgeId);
+      }
+
+      match /coachMessages/{messageId} {
+        allow get: if isOwner(userId) && isValidId(messageId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(messageId) &&
+          incoming().keys().hasAll(['userId', 'role', 'content', 'zoneSnapshot', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'role', 'content', 'zoneSnapshot', 'createdAt', 'updatedAt']) &&
+          isValidTimestampField(incoming().createdAt) &&
+          isValidTimestampField(incoming().updatedAt) &&
+          isValidCoachMessage(incoming(), userId);
+
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(messageId);
+      }
+
+      match /appUsage/{usageId} {
+        allow get: if isOwner(userId) && isValidId(usageId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(usageId) &&
+          incoming().keys().hasAll(['userId', 'date', 'packageName', 'appName', 'foregroundMinutes', 'foregroundSeconds', 'lastUsedAtMs', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'date', 'packageName', 'appName', 'foregroundMinutes', 'foregroundSeconds', 'lastUsedAtMs', 'createdAt', 'updatedAt']) &&
+          isValidTimestampField(incoming().createdAt) &&
+          isValidTimestampField(incoming().updatedAt) &&
+          isValidAppUsageMetric(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+          isValidId(usageId) &&
+          incoming().userId == existing().userId &&
+          incoming().date == existing().date &&
+          incoming().packageName == existing().packageName &&
+          incoming().createdAt == existing().createdAt &&
+          isValidTimestampField(incoming().updatedAt) &&
+          isValidAppUsageMetric(incoming(), userId) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['appName', 'foregroundMinutes', 'foregroundSeconds', 'lastUsedAtMs', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(usageId);
+      }
+    }
+
+    match /leaderboard/{entryId} {
+      allow get: if isSignedIn() && isValidId(entryId);
+      allow list: if isSignedIn();
+
+      allow create: if isOwner(entryId) &&
+        isValidId(entryId) &&
+        incoming().keys().hasAll(['userId', 'displayName', 'score', 'streakDays', 'zone', 'focusMinutes', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'displayName', 'score', 'streakDays', 'zone', 'focusMinutes', 'createdAt', 'updatedAt']) &&
+        isValidTimestampField(incoming().createdAt) &&
+        isValidTimestampField(incoming().updatedAt) &&
+        isValidLeaderboardEntry(incoming(), entryId);
+
+      allow update: if isOwner(entryId) &&
+        isValidId(entryId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        isValidTimestampField(incoming().updatedAt) &&
+        isValidLeaderboardEntry(incoming(), entryId) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'score', 'streakDays', 'zone', 'focusMinutes', 'updatedAt']);
+
+      allow delete: if isOwner(entryId) && isValidId(entryId);
+    }
+  }
+}

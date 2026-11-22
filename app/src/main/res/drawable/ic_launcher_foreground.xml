@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Outer subtle violet halo ring -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#6C47FF"
+        android:strokeWidth="3.5"
+        android:strokeAlpha="0.55"
+        android:pathData="M54,23 A31,31 0 1,1 53.99,23 Z" />
+    <!-- Emerald core circle -->
+    <path
+        android:fillColor="#248A57"
+        android:pathData="M54,28 A26,26 0 1,1 53.99,28 Z" />
+    <!-- Crisp white 5-point star emblem -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,37 L58.6,47.2 L69.7,48.4 L61.3,55.9 L63.7,66.8 L54,61.0 L44.3,66.8 L46.7,55.9 L38.3,48.4 L49.4,47.2 Z" />
+</vector>
